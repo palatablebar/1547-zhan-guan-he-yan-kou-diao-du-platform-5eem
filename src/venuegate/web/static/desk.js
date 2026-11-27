@@ -129,6 +129,35 @@ function showDetail() {
         }});
         card.append(plan);
     }
+    if (panel.review_rows?.length) {
+        const box = node('details',undefined,'rejected');
+        box.open = true;
+        box.append(node('summary',`${panel.review_title} · ${panel.review_rows.length} 条`));
+        const bar = node('div',undefined,'filters');
+        const verdict = node('select');
+        verdict.append(new Option('全部判定',''));
+        [...new Set(panel.review_rows.map(row => row['判定']))].forEach(label => verdict.append(new Option(label,label)));
+        const verdictLabel = node('label');
+        verdictLabel.append('判定',verdict);
+        const seek = node('input');
+        seek.type = 'search';
+        seek.placeholder = '单号、作业区、版次';
+        const seekLabel = node('label');
+        seekLabel.append('复核筛选',seek);
+        const holder = node('div',undefined,'table-scroll');
+        const draw = () => {
+            const term = seek.value.trim();
+            const rows = panel.review_rows.filter(row => (!verdict.value || row['判定'] === verdict.value) &&
+                (!term || [row['单号'],row['作业区'],row['特征版次'],row['实绩版次']].some(value => String(value).includes(term))));
+            holder.replaceChildren(rows.length ? rowsTable(rows,Object.keys(panel.review_rows[0])) : node('p','当前条件下没有匹配复核单','empty'));
+        };
+        verdict.addEventListener('change',draw);
+        seek.addEventListener('input',draw);
+        bar.append(verdictLabel,seekLabel);
+        box.append(bar,holder);
+        card.append(box);
+        draw();
+    }
     showTables(card,panel.records);
     if (panel.errors.length > 0) {
         const rejected = node('details',undefined,'rejected');

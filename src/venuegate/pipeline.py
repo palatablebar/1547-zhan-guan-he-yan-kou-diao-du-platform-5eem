@@ -7,6 +7,7 @@ from .ticket_windows import service as cohort_service
 from .arrival_exposure import service as feature_service
 from .visitor_counts import service as model_service
 from .gate_backtest import service as calibration_service
+from .gate_backtest import review as review_service
 from .venue_shift import service as monitor_service
 from .usher_capacity import service as dispatch_service
 from .entrance_register import service as audit_service
@@ -117,6 +118,7 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
     allocation=dispatch_service.plan_jobs(checked_live,drift.domain,capacity,mode)
     closed=audit_service.close_batch(documents,intake,windows,allocation,state.fingerprint,kernel.name,mode)
     performance=calibration_service.performance(evaluated)
+    review_sheet = review_service.build_review(documents, as_of, state, kernel, fitted_calibration)
     states = dict(closed.totals.states)
     overview = [
         {'label': '当班半小时批次', 'value': len(allocation.jobs)},
@@ -140,13 +142,15 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
         stage_at(1, f'拟合 {len(windows.train)} 条，校准 {len(windows.calibration)} 条，回放 {len(windows.replay)} 条', cohort_service.window_evidence(windows) + cohort_service.readiness_evidence(windows, as_of)),
         stage_at(2, '特征转换版本 ' + state.fingerprint, features_glance),
         stage_at(3, kernel.name, weight_rows + model_service.inspection_rows(kernel, features) + comparison_rows(scored)),
-        stage_at(4, f'{fitted_calibration.method} · {performance.status} · {performance.count} 条回放实绩', calibration_service.calibration_evidence(performance) + [overtime] + sector),
+        stage_at(4, f'{fitted_calibration.method} · {performance.status} · {performance.count} 条回放实绩 · 漏报复核 {len(review_sheet.rows)} 条 · 漏报 {review_sheet.count("漏报")} 条', calibration_service.calibration_evidence(performance) + [overtime] + sector),
         stage_at(5, f'{drift.status} · {len(drift.domain)} 张单据需外推判读', monitor_service.shift_evidence(drift, coverage) + operating_shift),
         stage_at(6, f'本班占用 {allocation.capacity-allocation.balance} / {allocation.capacity} 个工位单位', dispatch_service.action_evidence(allocation) + dispatch_service.operating_group(checked_live, allocation)),
         stage_at(7, f'处置凭证 {closed.stamp} · 额度守恒', audit_service.reconciliation_evidence(closed) + field_evidence['执行业务单']),
     ]
     details[6]['operating_rows'] = operating_rows
     details[6]['operating_title'] = '换场尾队安排'
+    details[4]['review_title'] = '漏报复核单'
+    details[4]['review_rows'] = [row.evidence() for row in review_sheet.rows]
     points = [{'label': row['key'], 'value': row['estimate'], 'state': row['state'], 'zone': row['zone'],
                'upper': row['interval'], 'cost': row['cost']} for row in sorted(row_list, key=lambda row: row['key'])]
     def estimate(vector):

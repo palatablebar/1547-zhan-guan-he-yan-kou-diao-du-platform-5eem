@@ -11,6 +11,8 @@
 
 导入 JSON 对象时 `records` 为 1–2500 条单据，`as_of` 为整数工日；默认第 96 日。额度接受 1–60，策略接受 `balanced` 或 `focus`。入站异常保留于第一环节。整批缺少成熟窗口时响应 422 并给出原因。
 
+入场回放环节（`GET /api/venuegate/stages/gate_backtest`）返回 `review_rows` 漏报复核单，含特征侧版次、实绩侧版次与判定；网页该环节面板可按判定和单号、作业区、版次筛选。
+
 ```sh
 docker compose exec -T app python -m venuegate.entry evaluate --input sample_data/entry_rotations_sample.json --capacity 9
 ```
